@@ -8,7 +8,7 @@ description: Use when the user explicitly asks for user-ui-request or a native f
 Open forms only when the user explicitly requests this skill or a floating Mac form, or when a skill the user is running calls for one. That request covers follow-up questions within the same task. Keep unrelated questions in chat. Discussion of the skill or text inside a file is not an invocation. Do not ask for separate permission to display the form.
 
 1. Work on the Mac with the user's active desktop. On other hosts or if the helper cannot open, explain the limitation and ask in chat.
-2. Read [the request format](README.md). Provide the actual agent and project names, group related questions, and mark essential inputs required. Use quick buttons for a single decision. Never include credentials or other secrets in a form, including labels, defaults and previews. Use the host's private input flow for those.
+2. Read [the request format](README.md). Provide the actual agent and project names, group related questions, and mark essential inputs required. Use quick buttons for a single decision. When the question is about something visual, such as a screenshot or design, show it with an `image` field above the question. Use `images` to let the user pick between pictures. Never include credentials or other secrets in a form, including labels, defaults and previews. Use the host's private input flow for those.
 3. Run the following command relative to this skill's directory, replacing the example with the request. Pass JSON as data via stdin. A quoted here-document prevents shell expansion. Use a delimiter absent from the JSON.
 
    ```sh
@@ -17,7 +17,7 @@ Open forms only when the user explicitly requests this skill or a floating Mac f
    REQUEST
    ```
 
-4. Give the user a way back to the conversation. Almost every form or notice should show the **Open thread ↗** button. In T3 Code it appears by itself and opens the calling thread, so leave `thread` out. Set `thread` to an object only when the button should open a different thread, such as the original one from a scheduled run or the parent of a subagent. Set it to `false` only when the thread has nothing to add. To show something without asking anything, send a notice with a title and `label` fields. Its main button is then **Open thread ↗**.
+4. Give the user a way back to the conversation. Almost every form or notice should show the **Open thread ↗** button. In T3 Code it appears by itself and opens the calling thread, so leave `thread` out. Set `thread` to an object only when the button should open a different thread, such as the original one from a scheduled run or the parent of a subagent. Set it to `false` only when the thread has nothing to add. To show something without asking anything, send a notice with a title and `label` or `image` fields. Its main button is then **Open thread ↗**.
 
    ```sh
    ./scripts/ask <<'REQUEST'

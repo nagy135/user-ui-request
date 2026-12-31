@@ -42,12 +42,12 @@ extension String {
 
 struct Field: Decodable, Identifiable {
     enum CodingKeys: String, CodingKey {
-        case id, type, label, placeholder, required, options, images, closes, min, max, step, `default`
+        case id, type, label, placeholder, required, options, images, path, closes, min, max, step, `default`
     }
 
     enum Kind: String, Decodable {
         case text, textarea, radio, dropdown, checkbox, checkboxes, slider
-        case file, folder, images, buttons, section, label
+        case file, folder, images, buttons, section, label, image
     }
 
     let id: String
@@ -57,6 +57,7 @@ struct Field: Decodable, Identifiable {
     let required: Bool?
     let options: [String]?
     let images: [String]?
+    let path: String?
     let closes: [Bool]?
     let min, max, step: Double?
     let `default`: Answer?
@@ -82,6 +83,9 @@ struct Field: Decodable, Identifiable {
             throw InvalidRequest("Only sliders accept min, max or step (\(id))")
         }
         if type != .images && images != nil { throw InvalidRequest("Unexpected images for \(id)") }
+        if (type == .image) != (path != nil) {
+            throw InvalidRequest("Supply path for image fields only (\(id))")
+        }
         if let closes, type != .buttons || closes.count != choices.count {
             throw InvalidRequest("Only buttons accept closes, with one boolean per option (\(id))")
         }
@@ -99,7 +103,7 @@ struct Field: Decodable, Identifiable {
         }
 
         switch type {
-        case .label, .section:
+        case .label, .section, .image:
             guard required != true else { throw InvalidRequest("Cannot require \(id)") }
             guard self.default == nil else { throw invalid }
             return nil
@@ -176,8 +180,8 @@ struct Request: Decodable {
 
     var quick: Bool { fields.contains { $0.type == .buttons } }
     var staysOpen: Bool { fields.contains { $0.closes?.contains(false) == true } }
-    // Only text to read, so opening the thread is the main action.
-    var notice: Bool { submit == nil && fields.allSatisfy { $0.type == .label || $0.type == .section } }
+    // Nothing to answer, so opening the thread is the main action.
+    var notice: Bool { submit == nil && fields.allSatisfy { [.label, .section, .image].contains($0.type) } }
 
     var threadLink: ThreadLink? {
         switch thread {

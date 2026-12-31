@@ -125,6 +125,25 @@ struct ActionStyle: ButtonStyle {
     }
 }
 
+// Sits on top of an image, so it brings its own background.
+struct CornerStyle: ButtonStyle {
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        configuration.label
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Color.pine)
+            .frame(width: 26, height: 26)
+            .background(Color(nsColor: .controlBackgroundColor), in: shape)
+            .overlay(shape.strokeBorder(hovered ? Color.pine : Color.primary.opacity(0.16)))
+            .opacity(configuration.isPressed ? 0.65 : 1)
+            .contentShape(shape)
+            .onHover { hovered = $0 }
+            .pointerStyle(.link)
+    }
+}
+
 struct ChoiceMark: View {
     let multiple: Bool
     let selected: Bool

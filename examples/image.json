@@ -1,0 +1,9 @@
+{
+  "agent": "Example agent",
+  "project": "Field notes",
+  "title": "Use this photo on the cover?",
+  "fields": [
+    {"type": "image", "id": "photo", "label": "Full page, no text on top", "path": "/System/Library/CoreServices/DefaultDesktop.heic"},
+    {"type": "buttons", "id": "cover", "label": "Cover photo", "options": ["Use it", "Pick another"]}
+  ]
+}

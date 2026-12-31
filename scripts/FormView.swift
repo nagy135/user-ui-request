@@ -12,6 +12,7 @@ struct FormView: View {
     let switcher: Switcher
     @State var answers: [String: Answer]
     let choosePath: (Field, @escaping (String) -> Void) -> Void
+    let enlarge: (String) -> Void
     let finish: (Response) -> Void
     @FocusState private var focus: Focus?
 
@@ -76,17 +77,44 @@ struct FormView: View {
                         .accessibilityAddTraits(.isHeader)
                 case .label:
                     Text(field.label).foregroundStyle(.secondary).textSelection(.enabled)
+                case .image:
+                    picture(field)
                 default:
                     Input(field: field, thumbnails: thumbnails,
                           value: Binding(get: { answers[field.id]! },
                                          set: { answers[field.id] = $0 }),
-                          focus: $focus, choosePath: choosePath, finish: finish)
+                          focus: $focus, choosePath: choosePath, enlarge: enlarge, finish: finish)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(22)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private func picture(_ field: Field) -> some View {
+        if let path = field.path, let image = thumbnails[path] {
+            // Fit the form's width and leave room for the inputs. Never blow up a small image.
+            let scale = min(1, 472 / image.size.width, 320 / image.size.height)
+            Button { enlarge(path) } label: {
+                VStack(spacing: 9) {
+                    Image(nsImage: image).resizable()
+                        .frame(width: image.size.width * scale, height: image.size.height * scale)
+                        .frame(maxWidth: .infinity)
+                    HStack(spacing: 9) {
+                        Text(field.label).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .foregroundStyle(Color.pine).accessibilityHidden(true)
+                    }
+                }
+            }
+            .buttonStyle(ChoiceStyle(focused: focus == Focus(id: field.id)))
+            .focused($focus, equals: Focus(id: field.id))
+            .help("Enlarge")
+            .accessibilityLabel(field.label).accessibilityHint("Enlarges the image")
+        }
     }
 
     private func reveal(_ field: Field, in proxy: ScrollViewProxy) {
@@ -152,6 +180,12 @@ struct FormView: View {
                 footer(proxy).layoutPriority(1)
             }
         }
+        // An image can take the keyboard, but the first answer should have it.
+        .onAppear {
+            if let first = request.fields.first(where: { ![.label, .section, .image].contains($0.type) }) {
+                focus = Focus(id: first.id)
+            }
+        }
         .background(Color(nsColor: .windowBackgroundColor))
         .tint(.pine)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -169,6 +203,7 @@ private struct Input: View {
     @Binding var value: Answer
     let focus: FocusState<Focus?>.Binding
     let choosePath: (Field, @escaping (String) -> Void) -> Void
+    let enlarge: (String) -> Void
     let finish: (Response) -> Void
 
     private var text: Binding<String> {
@@ -277,7 +312,7 @@ private struct Input: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 175))], spacing: 10) { choices }
         case .buttons:
             choices
-        case .section, .label:
+        case .section, .label, .image:
             EmptyView()
         }
     }
@@ -343,6 +378,15 @@ private struct Input: View {
             }
             .buttonStyle(ChoiceStyle(selected: selected, focused: focus.wrappedValue == option))
             .focused(focus, equals: option)
+            .overlay(alignment: .topTrailing) {
+                if let path = field.images?[index] {
+                    Button { enlarge(path) } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    }
+                    .buttonStyle(CornerStyle()).padding(7)
+                    .help("Enlarge").accessibilityLabel("Enlarge " + choice)
+                }
+            }
             .onMoveCommand { direction in
                 let next = index + (direction == .down || direction == .right ? 1 : -1)
                 guard field.choices.indices.contains(next) else { return }

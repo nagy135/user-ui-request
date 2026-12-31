@@ -13,6 +13,7 @@ scripts/ask < examples/quick.json
 scripts/ask < examples/files.json
 scripts/ask < examples/notice.json
 scripts/ask < examples/actions.json
+scripts/ask < examples/image.json
 ```
 
 The first command validates the request without opening a window. Run `tests/check.sh` for the validation tests. The other commands each open one form. The examples only return answers. They leave the chosen files and folders untouched.
@@ -29,13 +30,19 @@ The request covers follow-ups on the same task. Cancellation ends the interactio
 
 ## Keyboard
 
-Tab and Shift-Tab move between inputs. Space activates the focused choice or opens a file picker. Arrow keys move between choices, change dropdowns and adjust sliders. Quick buttons also accept 1 through 9. Clicking an optional radio or image choice a second time clears it.
+Tab and Shift-Tab move between inputs. Space activates the focused choice, enlarges the focused image or opens a file picker. Arrow keys move between choices, change dropdowns and adjust sliders. Quick buttons also accept 1 through 9. Clicking an optional radio or image choice a second time clears it.
 
 Return submits a completed form. In a multiline field, Return adds a line and Command-Return submits. Click the required-field hint to jump to the first missing answer in a long form. Cancelling a file picker leaves the previous selection intact. Escape or Cancel in the form discards all answers.
 
 ### Switch between the form and other apps
 
 Control-Option-Command-U (⌃⌥⌘U) moves the keyboard to the form from any app, for example after **Open thread ↗**. Press it again to return to the app. The form keeps your answers and the focused input, and shows the shortcut whenever another app has the keyboard. With several forms open, each press moves from the newest to the next older one and then back to the app. The shortcut only exists while a form is open and needs no macOS permission.
+
+## Images
+
+An `image` field shows a picture with its label as the caption. It asks nothing, so it also works next to quick buttons and in a notice. Images are at most 320 points tall in the form and small ones keep their size.
+
+Click an image to enlarge it. In an `images` choice, use the button in the corner of the option. Pinch to zoom and scroll to move around. Pages more than three times as tall as wide open at a readable width and scroll. A click or any key closes the enlarged image without answering the form.
 
 ## Move the form
 
@@ -45,7 +52,7 @@ Drag the handle at the top middle to move the form out of the way.
 
 When a T3 Code agent runs the helper, the form shows an **Open thread ↗** button that opens the calling conversation in T3 Code. Command-O does the same. The form stays open, so you can read the thread and then answer.
 
-A request with only `label` and `section` fields and no `submit` label is a notice. Its main button is **Open thread ↗**, which Return also triggers. Opening the thread closes the notice with a submitted result and empty answers. Close or Escape returns cancelled.
+A request with only `label`, `section` and `image` fields and no `submit` label is a notice. Its main button is **Open thread ↗**, which Return also triggers. Opening the thread closes the notice with a submitted result and empty answers. Close or Escape returns cancelled.
 
 The optional `thread` setting changes the button.
 
@@ -84,6 +91,7 @@ Each field needs a unique `id`, a `type` and a visible `label`. Unknown keys are
 | `slider` | Optional min, max and step, initially 0, 100 and 1. Default must align with a step. | Number |
 | `file`, `folder` | Local system picker | Absolute path |
 | `images` | String options and a matching array of absolute local paths in `images` | Selected option |
+| `image` | Absolute local path of one picture in `path`, with the caption as `label`. See [Images](#images). | Omitted |
 | `buttons` | String options. Clicking submits immediately unless [`closes`](#buttons-that-keep-the-form-open) says otherwise. Use as the only input without a submit label. | Selected option |
 | `section`, `label` | Heading or explanatory text | Omitted |
 
