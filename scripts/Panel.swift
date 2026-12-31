@@ -46,6 +46,7 @@ struct DragHandle: View {
 
 final class RequestPanel: NSPanel, NSWindowDelegate {
     private var response = Response.cancelled
+    private let switcher = Switcher()
 
     func choosePath(_ field: Field, selection: @escaping (String) -> Void) {
         guard attachedSheet == nil else { return }
@@ -104,7 +105,7 @@ final class RequestPanel: NSPanel, NSWindowDelegate {
         let width = min(area.width - 32, 540)
         let limit = area.height - 100
         let view = FormView(request: request, thumbnails: thumbnails,
-                            thread: request.threadLink, answers: answers,
+                            thread: request.threadLink, switcher: switcher, answers: answers,
                             choosePath: { [weak self] field, selection in
                                 self?.choosePath(field, selection: selection)
                             }) {
@@ -119,6 +120,7 @@ final class RequestPanel: NSPanel, NSWindowDelegate {
     }
 
     func ask() -> Response {
+        switcher.start(for: self)
         makeKeyAndOrderFront(nil)
         NSApp.runModal(for: self)
         orderOut(nil)

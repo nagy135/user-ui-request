@@ -9,6 +9,7 @@ struct FormView: View {
     let request: Request
     let thumbnails: [String: NSImage]
     let thread: ThreadLink?
+    let switcher: Switcher
     @State var answers: [String: Answer]
     let choosePath: (Field, @escaping (String) -> Void) -> Void
     let finish: (Response) -> Void
@@ -23,6 +24,13 @@ struct FormView: View {
         }
         .padding(.horizontal, 22).padding(.vertical, 17)
         .overlay(alignment: .top) { DragHandle() }
+        .overlay(alignment: .topTrailing) {
+            if switcher.registered && !switcher.hasKeyboard {
+                Text(Switcher.label + " to return").font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.pine).padding(.top, 3).padding(.trailing, 22)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private func threadButton(_ thread: ThreadLink) -> some View {

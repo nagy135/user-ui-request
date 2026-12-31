@@ -33,6 +33,10 @@ Tab and Shift-Tab move between inputs. Space activates the focused choice or ope
 
 Return submits a completed form. In a multiline field, Return adds a line and Command-Return submits. Click the required-field hint to jump to the first missing answer in a long form. Cancelling a file picker leaves the previous selection intact. Escape or Cancel in the form discards all answers.
 
+### Switch between the form and other apps
+
+Control-Option-Command-U (⌃⌥⌘U) moves the keyboard to the form from any app, for example after **Open thread ↗**. Press it again to return to the app. The form keeps your answers and the focused input, and shows the shortcut whenever another app has the keyboard. With several forms open, each press moves from the newest to the next older one and then back to the app. The shortcut only exists while a form is open and needs no macOS permission.
+
 ## Move the form
 
 Drag the handle at the top middle to move the form out of the way.
