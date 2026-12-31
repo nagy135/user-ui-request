@@ -42,7 +42,7 @@ extension String {
 
 struct Field: Decodable, Identifiable {
     enum CodingKeys: String, CodingKey {
-        case id, type, label, placeholder, required, options, images, min, max, step, `default`
+        case id, type, label, placeholder, required, options, images, closes, min, max, step, `default`
     }
 
     enum Kind: String, Decodable {
@@ -57,6 +57,7 @@ struct Field: Decodable, Identifiable {
     let required: Bool?
     let options: [String]?
     let images: [String]?
+    let closes: [Bool]?
     let min, max, step: Double?
     let `default`: Answer?
 
@@ -81,6 +82,9 @@ struct Field: Decodable, Identifiable {
             throw InvalidRequest("Only sliders accept min, max or step (\(id))")
         }
         if type != .images && images != nil { throw InvalidRequest("Unexpected images for \(id)") }
+        if let closes, type != .buttons || closes.count != choices.count {
+            throw InvalidRequest("Only buttons accept closes, with one boolean per option (\(id))")
+        }
         if type != .text && type != .textarea && placeholder != nil {
             throw InvalidRequest("Unexpected placeholder for \(id)")
         }
@@ -140,7 +144,7 @@ struct Field: Decodable, Identifiable {
 
 struct Request: Decodable {
     enum CodingKeys: String, CodingKey {
-        case title, agent, project, fields, submit
+        case title, agent, project, fields, submit, thread
     }
 
     let title: String
@@ -148,6 +152,7 @@ struct Request: Decodable {
     let project: String?
     let fields: [Field]
     let submit: String?
+    let thread: ThreadSetting?
 
     // Synthesized Decodable skips unknown keys, including misspelled constraints.
     static func decode(_ data: Data) throws -> Request {
@@ -155,6 +160,10 @@ struct Request: Decodable {
         if let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] {
             for key in object.keys where CodingKeys(rawValue: key) == nil {
                 throw InvalidRequest("Unknown request key '\(key)'")
+            }
+            for key in (object["thread"] as? [String: Any] ?? [:]).keys
+            where ThreadLink.CodingKeys(rawValue: key) == nil {
+                throw InvalidRequest("Unknown thread key '\(key)'")
             }
             for field in object["fields"] as? [[String: Any]] ?? [] {
                 for key in field.keys where Field.CodingKeys(rawValue: key) == nil {
@@ -166,6 +175,17 @@ struct Request: Decodable {
     }
 
     var quick: Bool { fields.contains { $0.type == .buttons } }
+    var staysOpen: Bool { fields.contains { $0.closes?.contains(false) == true } }
+    // Only text to read, so opening the thread is the main action.
+    var notice: Bool { submit == nil && fields.allSatisfy { $0.type == .label || $0.type == .section } }
+
+    var threadLink: ThreadLink? {
+        switch thread {
+        case .hidden: return nil
+        case .link(let link): return link
+        case nil: return .current()
+        }
+    }
 
     func initialAnswers() throws -> [String: Answer] {
         guard !title.isBlank, !agent.isBlank, project?.isBlank != true, submit?.isBlank != true,
@@ -190,8 +210,19 @@ struct Response: Encodable {
     let status: String
     let answers: [String: Answer]?
 
+    // One line per result. Flush so the caller can act while the form is still open.
+    func write() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        print(String(decoding: try encoder.encode(self), as: UTF8.self))
+        fflush(stdout)
+    }
+
     static let cancelled = Response(status: "cancelled", answers: nil)
     static func submitted(_ answers: [String: Answer]) -> Response {
         Response(status: "submitted", answers: answers)
+    }
+    static func action(_ answers: [String: Answer]) -> Response {
+        Response(status: "action", answers: answers)
     }
 }

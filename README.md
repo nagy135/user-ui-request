@@ -1,6 +1,6 @@
 # User UI Request
 
-A macOS command that turns a JSON request into a floating, borderless SwiftUI form. It reads one request from standard input, waits for the person at the Mac, writes one JSON result to standard output and exits.
+A macOS command that turns a JSON request into a floating, borderless SwiftUI form. It reads one request from standard input, waits for the person at the Mac, writes one JSON result to standard output and exits. Buttons can also report clicks while the form stays open.
 
 ## Try it
 
@@ -11,6 +11,8 @@ scripts/ask --check < examples/details.json
 scripts/ask < examples/details.json
 scripts/ask < examples/quick.json
 scripts/ask < examples/files.json
+scripts/ask < examples/notice.json
+scripts/ask < examples/actions.json
 ```
 
 The first command validates the request without opening a window. Run `tests/check.sh` for the validation tests. The other commands each open one form. The examples only return answers. They leave the chosen files and folders untouched.
@@ -30,6 +32,22 @@ The request covers follow-ups on the same task. Cancellation ends the interactio
 Tab and Shift-Tab move between inputs. Space activates the focused choice or opens a file picker. Arrow keys move between choices, change dropdowns and adjust sliders. Quick buttons also accept 1 through 9. Clicking an optional radio or image choice a second time clears it.
 
 Return submits a completed form. In a multiline field, Return adds a line and Command-Return submits. Click the required-field hint to jump to the first missing answer in a long form. Cancelling a file picker leaves the previous selection intact. Escape or Cancel in the form discards all answers.
+
+## Back to the thread
+
+When a T3 Code agent runs the helper, the form shows an **Open thread ↗** button that opens the calling conversation in T3 Code. Command-O does the same. The form stays open, so you can read the thread and then answer.
+
+A request with only `label` and `section` fields and no `submit` label is a notice. Its main button is **Open thread ↗**, which Return also triggers. Opening the thread closes the notice with a submitted result and empty answers. Close or Escape returns cancelled.
+
+The optional `thread` setting changes the button.
+
+| `thread` | Button |
+| --- | --- |
+| Omitted | Opens the calling thread, found through `T3CODE_THREAD_ID` and the environment ID in `~/.t3` (or `T3CODE_HOME`). Outside T3 Code there is no button. |
+| `{"environment": "…", "id": "…"}` | Opens that thread. Use the plain IDs that T3 Code's tools return. |
+| `false` | No button |
+
+`scripts/ask --check` prints the link the button would open as `thread`.
 
 ## Request
 
@@ -58,8 +76,28 @@ Each field needs a unique `id`, a `type` and a visible `label`. Unknown keys are
 | `slider` | Optional min, max and step, initially 0, 100 and 1. Default must align with a step. | Number |
 | `file`, `folder` | Local system picker | Absolute path |
 | `images` | String options and a matching array of absolute local paths in `images` | Selected option |
-| `buttons` | String options. Clicking submits immediately. Use as the only input without a submit label. | Selected option |
+| `buttons` | String options. Clicking submits immediately unless [`closes`](#buttons-that-keep-the-form-open) says otherwise. Use as the only input without a submit label. | Selected option |
 | `section`, `label` | Heading or explanatory text | Omitted |
+
+## Buttons that keep the form open
+
+Give a `buttons` field a `closes` array with one boolean per option. `true` submits and closes the form, which is the default. `false` reports the click and leaves the form open, so the other buttons and **Open thread ↗** still work. Used buttons get a check mark and can be clicked again.
+
+```json
+{"type": "buttons", "id": "action", "label": "What should I do?", "options": ["Open the export", "Delete the draft and finish"], "closes": [false, true]}
+```
+
+Each click on a button that stays open writes one line immediately, for example `{"answers":{"action":"Open the export"},"status":"action"}`. The last line is the usual submitted or cancelled result. Here Cancel is labelled Close and only means that the form was closed. The helper never runs the action itself. Read the lines as they arrive and act on each one.
+
+```sh
+scripts/ask < examples/actions.json | while IFS= read -r line; do
+  case $line in
+    *'"status":"cancelled"'*) echo 'Closed' ;;
+    *'"action":"Open the export"'*) echo 'Opening' ;;
+    *'"action":"Delete the draft and finish"'*) echo 'Finishing' ;;
+  esac
+done
+```
 
 ## Result
 

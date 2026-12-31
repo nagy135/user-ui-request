@@ -1,0 +1,8 @@
+{
+  "agent": "Example agent",
+  "project": "Field notes",
+  "title": "The export is ready",
+  "fields": [
+    {"type": "buttons", "id": "action", "label": "What should I do?", "options": ["Open the export", "Delete the draft and finish"], "closes": [false, true]}
+  ]
+}

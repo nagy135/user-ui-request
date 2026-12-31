@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+unset T3CODE_THREAD_ID T3CODE_HOME
 
 check() {
   printf '%s\n' "$1" | scripts/ask --check
@@ -28,4 +29,21 @@ reject '{"agent":"Example","title":"Test","fields":[{"type":"slider","id":"a","l
 reject '{"agent":"Example","title":"Test","fields":[{"type":"radio","id":"a","label":"A","options":["A","B"],"default":"C"}]}' 'Invalid default'
 reject '{"agent":"Example","title":"Test","fields":[{"type":"images","id":"a","label":"A","options":["A"],"images":["https://example.com/image.jpg"]}]}' 'local image'
 reject '{"agent":"Example","title":"Test","fields":[{"type":"buttons","id":"a","label":"A","options":["A"]},{"type":"checkbox","id":"b","label":"B"}]}' 'only input'
+reject '{"agent":"Example","title":"Test","thread":true,"fields":[{"type":"label","id":"a","label":"A"}]}' 'Set thread to false'
+reject '{"agent":"Example","title":"Test","thread":{"environment":"e","id":" "},"fields":[{"type":"label","id":"a","label":"A"}]}' 'Set thread to false'
+reject '{"agent":"Example","title":"Test","thread":{"environment":"e","id":"t","url":"u"},"fields":[{"type":"label","id":"a","label":"A"}]}' 'Unknown thread key'
+reject '{"agent":"Example","title":"Test","fields":[{"type":"buttons","id":"a","label":"A","options":["A","B"],"closes":[false]}]}' 'one boolean per option'
+reject '{"agent":"Example","title":"Test","fields":[{"type":"radio","id":"a","label":"A","options":["A"],"closes":[false]}]}' 'Only buttons accept closes'
+
+# The thread button opens the calling thread unless the request says otherwise.
+home=$(mktemp -d)
+trap 'rm -rf -- "$home"' EXIT
+export T3CODE_HOME="$home" T3CODE_THREAD_ID='thread:1/a%3A'
+notice='{"agent":"Example","title":"Test","fields":[{"type":"label","id":"a","label":"A"}]'
+[[ $(check "$notice}") == '{"status":"valid"}' ]]
+mkdir "$home/userdata"
+echo env-1 > "$home/userdata/environment-id"
+[[ $(check "$notice}") == '{"status":"valid","thread":"t3code://threads/env-1/thread%3A1%2Fa%253A"}' ]]
+[[ $(check "$notice,\"thread\":false}") == '{"status":"valid"}' ]]
+[[ $(check "$notice,\"thread\":{\"environment\":\"e2\",\"id\":\"t2\"}}") == '{"status":"valid","thread":"t3code://threads/e2/t2"}' ]]
 echo "Request validation passed"

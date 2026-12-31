@@ -77,7 +77,8 @@ final class RequestPanel: NSPanel, NSWindowDelegate {
         let area = screen.visibleFrame
         let width = min(area.width - 32, 540)
         let limit = area.height - 100
-        let view = FormView(request: request, thumbnails: thumbnails, answers: answers,
+        let view = FormView(request: request, thumbnails: thumbnails,
+                            thread: request.threadLink, answers: answers,
                             choosePath: { [weak self] field, selection in
                                 self?.choosePath(field, selection: selection)
                             }) {

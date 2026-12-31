@@ -10,7 +10,8 @@ do {
     let answers = try request.initialAnswers()
     let thumbnails = try loadThumbnails(request)
     if arguments == ["--check"] {
-        print(#"{"status":"valid"}"#)
+        let link = request.threadLink.map { #","thread":"\#($0.url)""# } ?? ""
+        print(#"{"status":"valid"\#(link)}"#)
         exit(0)
     }
 
@@ -26,10 +27,7 @@ do {
     guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
             ?? NSScreen.main else { throw InvalidRequest("No display available") }
     let panel = RequestPanel(request: request, answers: answers, thumbnails: thumbnails, screen: screen)
-    let result = panel.ask()
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    print(String(decoding: try encoder.encode(result), as: UTF8.self))
+    try panel.ask().write()
 } catch {
     fputs("user-ui-request: \(error)\n", stderr)
     exit(1)

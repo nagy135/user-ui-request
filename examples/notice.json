@@ -1,0 +1,8 @@
+{
+  "agent": "Example agent",
+  "project": "Field notes",
+  "title": "The export is ready to review",
+  "fields": [
+    {"type": "label", "id": "summary", "label": "12 pages were created. Two photos have no caption and need your decision in the thread."}
+  ]
+}

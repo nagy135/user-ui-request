@@ -8,6 +8,7 @@ private struct Focus: Hashable {
 struct FormView: View {
     let request: Request
     let thumbnails: [String: NSImage]
+    let thread: ThreadLink?
     @State var answers: [String: Answer]
     let choosePath: (Field, @escaping (String) -> Void) -> Void
     let finish: (Response) -> Void
@@ -16,7 +17,32 @@ struct FormView: View {
     private var header: some View {
         let project = request.project ?? URL(fileURLWithPath:
             FileManager.default.currentDirectoryPath).lastPathComponent
-        return VStack(alignment: .leading, spacing: 7) {
+        return HStack(alignment: .top, spacing: 12) {
+            heading(project)
+            if let thread, !request.notice { threadButton(thread) }
+        }
+        .padding(.horizontal, 22).padding(.vertical, 17)
+    }
+
+    private func threadButton(_ thread: ThreadLink) -> some View {
+        Button {
+            if !thread.open() { NSSound.beep() }
+            // A form stays up for its answers. A notice has nothing left to do.
+            else if request.notice { finish(.submitted(answers)) }
+        } label: {
+            HStack(spacing: 6) {
+                Text("Open thread")
+                Image(systemName: "arrow.up.right").accessibilityHidden(true)
+            }
+        }
+        .buttonStyle(ActionStyle(primary: request.notice))
+        .keyboardShortcut(request.notice ? .defaultAction : KeyboardShortcut("o"))
+        .fixedSize()
+        .help("Open this conversation in T3 Code")
+    }
+
+    private func heading(_ project: String) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 Image(systemName: "bubble.left.and.text.bubble.right")
                     .foregroundStyle(Color.pine).accessibilityHidden(true)
@@ -30,7 +56,6 @@ struct FormView: View {
                 .lineLimit(3).help(request.title)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 22).padding(.vertical, 17)
     }
 
     private var fields: some View {
@@ -61,7 +86,7 @@ struct FormView: View {
     }
 
     private func submit(in proxy: ScrollViewProxy) {
-        guard !request.quick else { return }
+        guard !request.quick, !request.notice else { return }
         if let missing = request.missing(in: answers) {
             reveal(missing, in: proxy)
         } else {
@@ -83,10 +108,12 @@ struct FormView: View {
                 .help("Go to " + missing.label)
             }
             Spacer(minLength: 0)
-            Button("Cancel") { finish(.cancelled) }
+            Button(request.notice || request.staysOpen ? "Close" : "Cancel") { finish(.cancelled) }
                 .buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
                 .fixedSize()
-            if !request.quick {
+            if request.notice, let thread {
+                threadButton(thread)
+            } else if !request.quick && !request.notice {
                 Button(request.submit ?? "Submit") { submit(in: proxy) }
                     .buttonStyle(ActionStyle(primary: true))
                     .keyboardShortcut(.defaultAction)
@@ -276,7 +303,7 @@ private struct Input: View {
             let option = Focus(id: field.id, index: index)
             Button {
                 if quick {
-                    finish(.submitted([field.id: .text(choice)]))
+                    press(choice, closes: field.closes?[index] ?? true)
                 } else {
                     value = field.selecting(choice, from: value)
                 }
@@ -293,6 +320,10 @@ private struct Input: View {
                         Text(choice).fixedSize(horizontal: false, vertical: true)
                         if quick {
                             Spacer()
+                            if selected {
+                                Image(systemName: "checkmark").foregroundStyle(Color.pine)
+                                    .accessibilityHidden(true)
+                            }
                             if index < 9 {
                                 Text(String(index + 1)).font(.callout.monospacedDigit())
                                     .foregroundStyle(.secondary).accessibilityHidden(true)
@@ -313,6 +344,18 @@ private struct Input: View {
                 ? KeyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: []) : nil)
             .accessibilityAddTraits(selected ? .isSelected : [])
         }
+    }
+
+    private func press(_ choice: String, closes: Bool) {
+        let answer = [field.id: Answer.text(choice)]
+        if closes { return finish(.submitted(answer)) }
+        // Holding a number key must not repeat the action.
+        if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+        do { try Response.action(answer).write() } catch { return NSSound.beep() }
+        // Mark every action used so far.
+        var used = [choice]
+        if case .list(let list) = value { used += list }
+        value = .list(field.choices.filter(used.contains))
     }
 
     private func isSelected(_ choice: String) -> Bool {
