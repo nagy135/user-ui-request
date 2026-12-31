@@ -33,6 +33,10 @@ Tab and Shift-Tab move between inputs. Space activates the focused choice or ope
 
 Return submits a completed form. In a multiline field, Return adds a line and Command-Return submits. Click the required-field hint to jump to the first missing answer in a long form. Cancelling a file picker leaves the previous selection intact. Escape or Cancel in the form discards all answers.
 
+## Move the form
+
+Drag the handle at the top middle to move the form out of the way.
+
 ## Back to the thread
 
 When a T3 Code agent runs the helper, the form shows an **Open thread ↗** button that opens the calling conversation in T3 Code. Command-O does the same. The form stays open, so you can read the thread and then answer.

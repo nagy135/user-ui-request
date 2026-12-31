@@ -22,6 +22,7 @@ struct FormView: View {
             if let thread, !request.notice { threadButton(thread) }
         }
         .padding(.horizontal, 22).padding(.vertical, 17)
+        .overlay(alignment: .top) { DragHandle() }
     }
 
     private func threadButton(_ thread: ThreadLink) -> some View {

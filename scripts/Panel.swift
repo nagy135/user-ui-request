@@ -18,6 +18,32 @@ func loadThumbnails(_ request: Request) throws -> [String: NSImage] {
     return result
 }
 
+// Starts a window drag from any mouse press inside the handle, even while another app is active.
+private struct DragArea: NSViewRepresentable {
+    final class Area: NSView {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+    }
+
+    func makeNSView(context: Context) -> Area { Area() }
+    func updateNSView(_ view: Area, context: Context) {}
+}
+
+struct DragHandle: View {
+    @State private var hovered = false
+
+    var body: some View {
+        Capsule().fill(Color.primary.opacity(hovered ? 0.45 : 0.22))
+            .frame(width: 40, height: 5)
+            .frame(width: 140, height: 17)
+            .overlay(DragArea())
+            .onHover { hovered = $0 }
+            .help("Drag to move")
+            .accessibilityHidden(true)
+    }
+}
+
 final class RequestPanel: NSPanel, NSWindowDelegate {
     private var response = Response.cancelled
 
