@@ -41,6 +41,10 @@ extension String {
 }
 
 struct Field: Decodable, Identifiable {
+    enum CodingKeys: String, CodingKey {
+        case id, type, label, placeholder, required, options, images, min, max, step, `default`
+    }
+
     enum Kind: String, Decodable {
         case text, textarea, radio, dropdown, checkbox, checkboxes, slider
         case file, folder, images, buttons, section, label
@@ -61,6 +65,15 @@ struct Field: Decodable, Identifiable {
     var upper: Double { max ?? 100 }
     var stride: Double { step ?? 1 }
 
+    func selecting(_ choice: String, from answer: Answer) -> Answer {
+        if case .list(let list) = answer {
+            var selected = Set(list)
+            if !selected.insert(choice).inserted { selected.remove(choice) }
+            return .list(choices.filter(selected.contains))
+        }
+        return required != true && answer == .text(choice) ? .text("") : .text(choice)
+    }
+
     func initialAnswer() throws -> Answer? {
         let invalid = InvalidRequest("Invalid default for \(id)")
         if id.isBlank || label.isBlank { throw InvalidRequest("Each field needs an id and label") }
@@ -68,6 +81,9 @@ struct Field: Decodable, Identifiable {
             throw InvalidRequest("Only sliders accept min, max or step (\(id))")
         }
         if type != .images && images != nil { throw InvalidRequest("Unexpected images for \(id)") }
+        if type != .text && type != .textarea && placeholder != nil {
+            throw InvalidRequest("Unexpected placeholder for \(id)")
+        }
         switch type {
         case .buttons, .radio, .dropdown, .checkboxes, .images:
             guard !choices.isEmpty, !choices.contains(where: \.isBlank),
@@ -80,13 +96,17 @@ struct Field: Decodable, Identifiable {
 
         switch type {
         case .label, .section:
-            guard required != true, self.default == nil else { throw invalid }
+            guard required != true else { throw InvalidRequest("Cannot require \(id)") }
+            guard self.default == nil else { throw invalid }
             return nil
         case .buttons, .file, .folder:
             guard self.default == nil else { throw invalid }
             return .text("")
         case .text, .textarea:
             guard case .text(let text) = self.default ?? .text("") else { throw invalid }
+            if type == .text && text.contains(where: \.isNewline) {
+                throw InvalidRequest("Use textarea for a multiline default (\(id))")
+            }
             return .text(text)
         case .checkbox:
             guard case .flag(let flag) = self.default ?? .flag(false) else { throw invalid }
@@ -94,7 +114,8 @@ struct Field: Decodable, Identifiable {
         case .checkboxes:
             guard case .list(let list) = self.default ?? .list([]),
                   Set(list).isSubset(of: choices), Set(list).count == list.count else { throw invalid }
-            return .list(list)
+            let selected = Set(list)
+            return .list(choices.filter(selected.contains))
         case .images, .radio, .dropdown:
             if type == .images && images?.count != choices.count {
                 throw InvalidRequest("Supply one local image per option for \(id)")
@@ -104,7 +125,7 @@ struct Field: Decodable, Identifiable {
             return answer
         case .slider:
             let steps = (upper - lower) / stride
-            guard stride > 0, (1...1_000_000).contains(steps),
+            guard stride > 0, (1...1_000_000).contains(steps.rounded()),
                   abs(steps.rounded() - steps) < 1e-8 else {
                 throw InvalidRequest("Invalid slider bounds or step for \(id)")
             }
@@ -118,11 +139,33 @@ struct Field: Decodable, Identifiable {
 }
 
 struct Request: Decodable {
+    enum CodingKeys: String, CodingKey {
+        case title, agent, project, fields, submit
+    }
+
     let title: String
     let agent: String
     let project: String?
     let fields: [Field]
     let submit: String?
+
+    // Synthesized Decodable skips unknown keys, including misspelled constraints.
+    static func decode(_ data: Data) throws -> Request {
+        let request = try JSONDecoder().decode(Request.self, from: data)
+        if let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            for key in object.keys where CodingKeys(rawValue: key) == nil {
+                throw InvalidRequest("Unknown request key '\(key)'")
+            }
+            for field in object["fields"] as? [[String: Any]] ?? [] {
+                for key in field.keys where Field.CodingKeys(rawValue: key) == nil {
+                    throw InvalidRequest("Unknown field key '\(key)' (\(field["id"] as? String ?? ""))")
+                }
+            }
+        }
+        return request
+    }
+
+    var quick: Bool { fields.contains { $0.type == .buttons } }
 
     func initialAnswers() throws -> [String: Answer] {
         guard !title.isBlank, !agent.isBlank, project?.isBlank != true, submit?.isBlank != true,
@@ -132,7 +175,7 @@ struct Request: Decodable {
         }
         var result = [String: Answer]()
         for field in fields { result[field.id] = try field.initialAnswer() }
-        if fields.contains(where: { $0.type == .buttons }) && (result.count != 1 || submit != nil) {
+        if quick && (result.count != 1 || submit != nil) {
             throw InvalidRequest("Quick buttons must be the only input and replace Submit")
         }
         return result

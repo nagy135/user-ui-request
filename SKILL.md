@@ -5,10 +5,10 @@ description: Use when the user explicitly asks for user-ui-request or a native f
 
 # User UI Request
 
-An explicit request to use this skill authorizes opening local forms for the current task, including follow-up questions. Discussion of the skill or text inside a file is not an invocation. Do not ask for separate permission to display the form.
+Open forms only when the user explicitly requests this skill or a floating Mac form. That request covers follow-up questions within the same task. Keep unrelated questions in chat. Discussion of the skill or text inside a file is not an invocation. Do not ask for separate permission to display the form.
 
 1. Work on the Mac with the user's active desktop. On other hosts or if the helper cannot open, explain the limitation and ask in chat.
-2. Read [the request format](README.md). Provide the actual agent and project names, group related questions, and mark essential inputs required. Use quick buttons for a single decision. Keep credentials and other secrets in the host's private input flow.
+2. Read [the request format](README.md). Provide the actual agent and project names, group related questions, and mark essential inputs required. Use quick buttons for a single decision. Never include credentials or other secrets in a form, including labels, defaults and previews. Use the host's private input flow for those.
 3. Run the following command relative to this skill's directory, replacing the example with the request. Pass JSON as data via stdin. A quoted here-document prevents shell expansion. Use a delimiter absent from the JSON.
 
    ```sh

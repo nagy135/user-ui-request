@@ -14,8 +14,14 @@ reject() {
   fi
 }
 
-[[ $(scripts/ask --check < examples/details.json) == '{"status":"valid"}' ]]
-[[ $(scripts/ask --check < examples/quick.json) == '{"status":"valid"}' ]]
+for example in examples/*.json; do
+  [[ $(scripts/ask --check < "$example") == '{"status":"valid"}' ]]
+done
+reject '{"agent":"Example","title":"Test","fields":[{"type":"text","id":"a","label":"A","reqired":true}]}' 'Unknown field key'
+reject '{"agent":"Example","title":"Test","fields":[{"type":"file","id":"a","label":"A","default":"/tmp/path"}]}' 'Invalid default'
+reject '{"agent":"Example","title":"Test","fields":[{"type":"folder","id":"a","label":"A","placeholder":"B"}]}' 'Unexpected placeholder'
+reject '{"agent":"Example","title":"Test","fields":[{"type":"checkboxes","id":"a","label":"A","options":["A","B"],"default":["A","A"]}]}' 'Invalid default'
+reject '{"agent":"Example","title":"Test","fields":[{"type":"dropdown","id":"a","label":"A","options":["A","A"]}]}' 'distinct'
 reject '{"agent":"Example","title":"Test","fields":[]}' 'Supply a title'
 reject '{"agent":"Example","title":"Test","fields":[{"type":"text","id":"a","label":"A"},{"type":"folder","id":"a","label":"B"}]}' 'unique'
 reject '{"agent":"Example","title":"Test","fields":[{"type":"slider","id":"a","label":"A","step":0}]}' 'slider'

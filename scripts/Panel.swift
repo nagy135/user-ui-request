@@ -21,12 +21,40 @@ func loadThumbnails(_ request: Request) throws -> [String: NSImage] {
 final class RequestPanel: NSPanel, NSWindowDelegate {
     private var response = Response.cancelled
 
+    func choosePath(_ field: Field, selection: @escaping (String) -> Void) {
+        guard attachedSheet == nil else { return }
+        let picker = NSOpenPanel()
+        picker.canChooseDirectories = field.type == .folder
+        picker.canChooseFiles = field.type == .file
+        picker.allowsMultipleSelection = false
+        picker.message = field.label
+        picker.beginSheetModal(for: self) { result in
+            if result == .OK, let url = picker.url { selection(url.path) }
+        }
+    }
+
     override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { finish(.cancelled) }
+    override func cancelOperation(_ sender: Any?) {
+        if let picker = attachedSheet as? NSOpenPanel { picker.cancel(sender) }
+        else { finish(.cancelled) }
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        // NSTextView normally inserts a tab. Keep the form's tab order in multiline editors.
+        if event.type == .keyDown, event.keyCode == 48, attachedSheet == nil,
+           let editor = firstResponder as? NSTextView, !editor.isFieldEditor, !editor.hasMarkedText(),
+           event.modifierFlags.intersection([.command, .option, .control]).isEmpty {
+            if event.modifierFlags.contains(.shift) { selectPreviousKeyView(nil) }
+            else { selectNextKeyView(nil) }
+            return
+        }
+        super.sendEvent(event)
+    }
+
     func windowWillClose(_ notification: Notification) { finish(.cancelled) }
 
     private func finish(_ result: Response) {
-        guard NSApp.modalWindow === self else { return }
+        guard NSApp.modalWindow === self, attachedSheet == nil else { return }
         response = result
         NSApp.stopModal()
     }
@@ -49,7 +77,10 @@ final class RequestPanel: NSPanel, NSWindowDelegate {
         let area = screen.visibleFrame
         let width = min(area.width - 32, 540)
         let limit = area.height - 100
-        let view = FormView(request: request, thumbnails: thumbnails, answers: answers) {
+        let view = FormView(request: request, thumbnails: thumbnails, answers: answers,
+                            choosePath: { [weak self] field, selection in
+                                self?.choosePath(field, selection: selection)
+                            }) {
             [weak self] result in self?.finish(result)
         }
         let host = NSHostingView(rootView: view.frame(width: width))

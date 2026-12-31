@@ -6,7 +6,7 @@ do {
         throw InvalidRequest("Usage: ask [--check] < request.json")
     }
     let input = FileHandle.standardInput.readDataToEndOfFile()
-    let request = try JSONDecoder().decode(Request.self, from: input)
+    let request = try Request.decode(input)
     let answers = try request.initialAnswers()
     let thumbnails = try loadThumbnails(request)
     if arguments == ["--check"] {

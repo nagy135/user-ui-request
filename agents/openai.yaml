@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $user-ui-request to ask me for the missing details."
 
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

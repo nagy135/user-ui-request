@@ -1,24 +1,52 @@
 import SwiftUI
 
+private struct Focus: Hashable {
+    let id: String
+    var index = 0
+}
+
 struct FormView: View {
     let request: Request
     let thumbnails: [String: NSImage]
     @State var answers: [String: Answer]
+    let choosePath: (Field, @escaping (String) -> Void) -> Void
     let finish: (Response) -> Void
+    @FocusState private var focus: Focus?
+
+    private var header: some View {
+        let project = request.project ?? URL(fileURLWithPath:
+            FileManager.default.currentDirectoryPath).lastPathComponent
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "bubble.left.and.text.bubble.right")
+                    .foregroundStyle(Color.pine).accessibilityHidden(true)
+                Text(request.agent).fontWeight(.semibold)
+                Text("in").foregroundStyle(.secondary)
+                Text(project).foregroundStyle(.secondary).truncationMode(.middle)
+            }
+            .lineLimit(1).font(.system(size: 12))
+            .help(request.agent + " in " + project)
+            Text(request.title).font(.system(size: 21, weight: .semibold))
+                .lineLimit(3).help(request.title)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 22).padding(.vertical, 17)
+    }
 
     private var fields: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 19) {
             ForEach(request.fields) { field in
                 switch field.type {
                 case .section:
-                    Text(field.label).font(.title3.bold())
+                    Text(field.label).font(.title3.bold()).foregroundStyle(Color.pine)
+                        .accessibilityAddTraits(.isHeader)
                 case .label:
                     Text(field.label).foregroundStyle(.secondary).textSelection(.enabled)
                 default:
                     Input(field: field, thumbnails: thumbnails,
                           value: Binding(get: { answers[field.id]! },
                                          set: { answers[field.id] = $0 }),
-                          finish: finish)
+                          focus: $focus, choosePath: choosePath, finish: finish)
                 }
             }
         }
@@ -27,52 +55,69 @@ struct FormView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: "text.bubble.fill")
-                    .font(.system(size: 19, weight: .medium))
-                    .foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(Color.indigo.gradient, in: RoundedRectangle(cornerRadius: 12))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(request.title).font(.title2.bold()).lineLimit(2)
-                    Text(request.agent + " · " + (request.project ?? URL(fileURLWithPath:
-                        FileManager.default.currentDirectoryPath).lastPathComponent))
-                        .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 22).padding(.vertical, 16)
-            .layoutPriority(1)
-            Divider()
-            ScrollView { fields }
-                .onSubmit {
-                    if request.missing(in: answers) == nil { finish(.submitted(answers)) }
-                }
-                .background(Color(nsColor: .controlBackgroundColor))
-            Divider()
-            HStack {
-                let missing = request.missing(in: answers)
-                if let missing {
+    private func reveal(_ field: Field, in proxy: ScrollViewProxy) {
+        proxy.scrollTo(field.id, anchor: .top)
+        focus = Focus(id: field.id)
+    }
+
+    private func submit(in proxy: ScrollViewProxy) {
+        guard !request.quick else { return }
+        if let missing = request.missing(in: answers) {
+            reveal(missing, in: proxy)
+        } else {
+            finish(.submitted(answers))
+        }
+    }
+
+    private func footer(_ proxy: ScrollViewProxy) -> some View {
+        let missing = request.missing(in: answers)
+        return HStack(spacing: 9) {
+            if let missing, !request.quick {
+                Button {
+                    reveal(missing, in: proxy)
+                } label: {
                     Text("Required: " + missing.label).font(.callout)
-                        .foregroundStyle(.secondary).lineLimit(2)
+                        .lineLimit(2).multilineTextAlignment(.leading)
                 }
-                Spacer()
-                Button("Cancel") { finish(.cancelled) }.keyboardShortcut(.cancelAction)
-                if !request.fields.contains(where: { $0.type == .buttons }) {
-                    Button(request.submit ?? "Submit") { finish(.submitted(answers)) }
-                        .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.borderedProminent)
-                        .disabled(missing != nil)
-                }
+                .buttonStyle(.plain).foregroundStyle(Color.pine)
+                .help("Go to " + missing.label)
             }
-            .controlSize(.large)
-            .padding(.vertical, 14).padding(.horizontal, 20)
-            .layoutPriority(1)
+            Spacer(minLength: 0)
+            Button("Cancel") { finish(.cancelled) }
+                .buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
+                .fixedSize()
+            if !request.quick {
+                Button(request.submit ?? "Submit") { submit(in: proxy) }
+                    .buttonStyle(ActionStyle(primary: true))
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(missing != nil)
+                    .layoutPriority(1)
+            }
+        }
+        .padding(.vertical, 14).padding(.horizontal, 22)
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            VStack(spacing: 0) {
+                header.layoutPriority(1)
+                Divider()
+                ScrollView {
+                    fields
+                }
+                .onKeyPress(keys: [.return], phases: .down) { key in
+                    guard key.modifiers == .command, !request.quick else { return .ignored }
+                    submit(in: proxy)
+                    return .handled
+                }
+                .onSubmit { submit(in: proxy) }
+                .background(Color(nsColor: .textBackgroundColor).opacity(0.55))
+                Divider()
+                footer(proxy).layoutPriority(1)
+            }
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .tint(.indigo)
+        .tint(.pine)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -86,6 +131,8 @@ private struct Input: View {
     let field: Field
     let thumbnails: [String: NSImage]
     @Binding var value: Answer
+    let focus: FocusState<Focus?>.Binding
+    let choosePath: (Field, @escaping (String) -> Void) -> Void
     let finish: (Response) -> Void
 
     private var text: Binding<String> {
@@ -95,21 +142,13 @@ private struct Input: View {
         }, set: { value = .text($0) })
     }
 
-    private func choosePath() {
-        let picker = NSOpenPanel()
-        picker.canChooseDirectories = field.type == .folder
-        picker.canChooseFiles = field.type == .file
-        picker.message = field.label
-        guard let parent = NSApp.keyWindow else { return }
-        picker.beginSheetModal(for: parent) { result in
-            if result == .OK, let url = picker.url { text.wrappedValue = url.path }
-        }
-    }
+    private var label: String { field.label + (field.required == true ? " *" : "") }
+    private var target: Focus { Focus(id: field.id) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
             if field.type != .checkbox {
-                Text(field.label + (field.required == true ? " *" : "")).font(.headline)
+                Text(label).font(.headline)
             }
             control
         }
@@ -120,81 +159,164 @@ private struct Input: View {
         switch field.type {
         case .text:
             TextField(field.placeholder ?? "", text: text)
-                .textFieldStyle(.roundedBorder).controlSize(.large)
-                .accessibilityLabel(field.label)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, 12).frame(height: 38)
+                .focused(focus, equals: target).controlSurface(focused: focus.wrappedValue == target)
+                .accessibilityLabel(label)
         case .textarea:
             TextEditor(text: text)
-                .font(.body).padding(5).frame(height: 90)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
-                .accessibilityLabel(field.label)
-        case .radio, .dropdown:
-            let picker = Picker(field.label, selection: text) {
-                if field.type == .dropdown { Text("Choose…").tag("") }
-                ForEach(field.choices, id: \.self) { Text($0).tag($0) }
-            }.labelsHidden()
-            if field.type == .radio { picker.pickerStyle(.radioGroup) }
-            else { picker.pickerStyle(.menu) }
-        case .checkbox:
-            Toggle(field.label + (field.required == true ? " *" : ""),
-                   isOn: Binding(get: { value == .flag(true) }, set: { value = .flag($0) }))
-        case .checkboxes:
-            ForEach(field.choices, id: \.self) { choice in
-                Toggle(choice, isOn: Binding(get: {
-                    guard case .list(let list) = value else { return false }
-                    return list.contains(choice)
-                }, set: { enabled in
-                    guard case .list(let list) = value else { return }
-                    value = .list(field.choices.filter { $0 == choice ? enabled : list.contains($0) })
-                }))
+                .font(.body).scrollContentBackground(.hidden)
+                .padding(7).frame(height: 100)
+                .overlay(alignment: .topLeading) {
+                    if text.wrappedValue.isEmpty, let hint = field.placeholder {
+                        Text(hint).foregroundStyle(.tertiary).padding(.horizontal, 12)
+                            .padding(.vertical, 8).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                .focused(focus, equals: target).controlSurface(focused: focus.wrappedValue == target)
+                .accessibilityLabel(label)
+        case .dropdown:
+            Menu {
+                Picker(label, selection: text) {
+                    Text("Choose…").tag("")
+                    ForEach(field.choices, id: \.self) { Text($0).tag($0) }
+                }.pickerStyle(.inline)
+            } label: {
+                HStack {
+                    Text(text.wrappedValue.isEmpty ? "Choose…" : text.wrappedValue)
+                        .foregroundStyle(text.wrappedValue.isEmpty ? .secondary : .primary)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10).contentShape(Rectangle())
             }
+            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .focusable(interactions: .edit)
+            .focused(focus, equals: target)
+            .controlSurface(focused: focus.wrappedValue == target)
+            .onMoveCommand { direction in
+                let options = [""] + field.choices
+                let index = options.firstIndex(of: text.wrappedValue) ?? 0
+                let next = index + (direction == .down || direction == .right ? 1 : -1)
+                if options.indices.contains(next) { text.wrappedValue = options[next] }
+            }
+            .accessibilityLabel(label).accessibilityValue(text.wrappedValue)
+        case .checkbox:
+            let checked = value == .flag(true)
+            Button { value = .flag(!checked) } label: {
+                HStack(spacing: 9) {
+                    ChoiceMark(multiple: true, selected: checked)
+                    Text(label)
+                }
+            }
+            .buttonStyle(ChoiceStyle(selected: checked, focused: focus.wrappedValue == target))
+            .focused(focus, equals: target)
+            .accessibilityValue(checked ? "Checked" : "Unchecked")
         case .slider:
             if case .number(let number) = value {
-                HStack {
+                HStack(spacing: 14) {
                     Slider(value: Binding(get: { number }, set: { value = .number($0) }),
                            in: field.lower...field.upper, step: field.stride)
-                        .accessibilityLabel(field.label)
-                    Text(number.formatted()).monospacedDigit()
+                        .focusable(interactions: .edit)
+                        .focused(focus, equals: target)
+                        .onMoveCommand { direction in
+                            let step = direction == .right || direction == .up ? field.stride : -field.stride
+                            value = .number(min(field.upper, max(field.lower, number + step)))
+                        }
+                        .accessibilityLabel(label)
+                    Text(number.formatted(.number.precision(.significantDigits(1...12))))
+                        .monospacedDigit().foregroundStyle(Color.pine)
                 }
+                .padding(.horizontal, 12).frame(minHeight: 38).controlSurface(focused: focus.wrappedValue == target)
             }
         case .file, .folder:
-            HStack {
-                Button(field.type == .folder ? "Choose folder…" : "Choose file…", action: choosePath)
-                if !text.wrappedValue.isEmpty {
-                    Text(text.wrappedValue).lineLimit(1).truncationMode(.middle).help(text.wrappedValue)
-                    Button("Clear") { value = .text("") }.buttonStyle(.link)
-                }
+            pathControl
+        case .radio, .checkboxes:
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { choices }.fixedSize(horizontal: true, vertical: false)
+                VStack(spacing: 6) { choices }
             }
         case .images:
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180))], spacing: 10) {
-                ForEach(Array(field.choices.enumerated()), id: \.offset) { index, choice in
-                    let selected = value == .text(choice)
-                    Button {
-                        value = .text(choice)
-                    } label: {
-                        VStack {
-                            Image(nsImage: thumbnails[field.images![index]]!)
-                                .resizable().scaledToFit().frame(height: 110)
-                            Text(choice).fontWeight(.medium)
-                        }
-                        .padding(8).frame(maxWidth: .infinity)
-                        .overlay(RoundedRectangle(cornerRadius: 10)
-                            .stroke(selected ? Color.accentColor : Color.secondary.opacity(0.3),
-                                    lineWidth: selected ? 2 : 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 175))], spacing: 10) { choices }
         case .buttons:
-            ForEach(field.choices, id: \.self) { choice in
-                Button {
-                    finish(.submitted([field.id: .text(choice)]))
-                } label: {
-                    Text(choice).frame(maxWidth: .infinity)
-                }.controlSize(.large)
-            }
+            choices
         case .section, .label:
             EmptyView()
         }
+    }
+
+    private var pathControl: some View {
+        let path = text.wrappedValue
+        let folder = field.type == .folder
+        return HStack(spacing: 10) {
+            Button {
+                choosePath(field) { text.wrappedValue = $0 }
+            } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: folder ? "folder" : "doc").foregroundStyle(Color.pine)
+                    Text(path.isEmpty ? (folder ? "Choose folder…" : "Choose file…") : path)
+                        .lineLimit(1).truncationMode(.middle)
+                }
+            }
+            .buttonStyle(ChoiceStyle(focused: focus.wrappedValue == target))
+            .focused(focus, equals: target)
+            .help(path.isEmpty ? field.label : path)
+            if !path.isEmpty {
+                Button("Clear") { value = .text("") }.buttonStyle(ActionStyle())
+            }
+        }
+    }
+
+    private var choices: some View {
+        ForEach(field.choices.indices, id: \.self) { index in
+            let choice = field.choices[index]
+            let quick = field.type == .buttons
+            let selected = isSelected(choice)
+            let option = Focus(id: field.id, index: index)
+            Button {
+                if quick {
+                    finish(.submitted([field.id: .text(choice)]))
+                } else {
+                    value = field.selecting(choice, from: value)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 9) {
+                    if let paths = field.images, let image = thumbnails[paths[index]] {
+                        Image(nsImage: image).resizable().scaledToFit()
+                            .frame(maxWidth: .infinity).frame(height: 110).accessibilityHidden(true)
+                    }
+                    HStack(spacing: 9) {
+                        if !quick {
+                            ChoiceMark(multiple: field.type == .checkboxes, selected: selected)
+                        }
+                        Text(choice).fixedSize(horizontal: false, vertical: true)
+                        if quick {
+                            Spacer()
+                            if index < 9 {
+                                Text(String(index + 1)).font(.callout.monospacedDigit())
+                                    .foregroundStyle(.secondary).accessibilityHidden(true)
+                            }
+                        }
+                    }
+                }
+            }
+            .buttonStyle(ChoiceStyle(selected: selected, focused: focus.wrappedValue == option))
+            .focused(focus, equals: option)
+            .onMoveCommand { direction in
+                let next = index + (direction == .down || direction == .right ? 1 : -1)
+                guard field.choices.indices.contains(next) else { return }
+                focus.wrappedValue = Focus(id: field.id, index: next)
+                if field.type == .radio || field.type == .images { value = .text(field.choices[next]) }
+            }
+            .keyboardShortcut(quick && index < 9
+                ? KeyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: []) : nil)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+    }
+
+    private func isSelected(_ choice: String) -> Bool {
+        if case .list(let list) = value { return list.contains(choice) }
+        return value == .text(choice)
     }
 }
