@@ -17,7 +17,7 @@ private struct ControlSurface: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         content
-            .background(selected ? Color.pine.opacity(0.10) : highlighted ? Color.pine.opacity(0.05) : .clear, in: shape)
+            .background(Color.pine.opacity((selected ? 0.10 : 0) + (highlighted ? 0.07 : 0)), in: shape)
             .background(Color(nsColor: .controlBackgroundColor), in: shape)
             .overlay {
                 shape.strokeBorder(focused || selected || highlighted
@@ -34,6 +34,36 @@ extension View {
         modifier(ControlSurface(focused: focused))
     }
 
+    func clickableSurface(focused: Bool) -> some View {
+        modifier(ClickableSurface(focused: focused))
+    }
+}
+
+// For clickable controls that are not buttons with one of the styles below.
+private struct ClickableSurface: ViewModifier {
+    let focused: Bool
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(ControlSurface(highlighted: hovered, focused: focused))
+            .onHover { hovered = $0 }
+            .pointerStyle(.link)
+    }
+}
+
+struct LinkStyle: ButtonStyle {
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .underline(hovered)
+            .foregroundStyle(Color.pine)
+            .opacity(configuration.isPressed ? 0.65 : 1)
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+            .pointerStyle(.link)
+    }
 }
 
 // Include choices in the Tab order even when macOS Keyboard Navigation is off.
@@ -66,6 +96,7 @@ private struct ChoiceAppearance: ButtonStyle {
             .modifier(ControlSurface(selected: selected, highlighted: hovered, focused: focused))
             .opacity(configuration.isPressed ? 0.65 : 1)
             .onHover { hovered = $0 }
+            .pointerStyle(.link)
     }
 }
 
@@ -85,11 +116,12 @@ struct ActionStyle: ButtonStyle {
             .padding(.horizontal, 15).frame(height: 36)
             .foregroundStyle(primary ? ink : Color.primary)
             .background(primary ? Color.pine : Color.primary.opacity(0.07), in: shape)
-            .overlay(shape.fill(Color.primary.opacity(hovered ? 0.08 : 0)))
+            .overlay(shape.fill(Color.primary.opacity(hovered && enabled ? 0.12 : 0)))
             .overlay(shape.inset(by: -3).stroke(focused ? Color.pine : .clear, lineWidth: 2))
             .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
             .contentShape(shape)
             .onHover { hovered = $0 }
+            .pointerStyle(enabled ? .link : nil)
     }
 }
 

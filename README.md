@@ -4,7 +4,7 @@ A macOS command that turns a JSON request into a floating, borderless SwiftUI fo
 
 ## Try it
 
-Use macOS 14 or later with an unlocked local desktop and Swift installed through Xcode or the Command Line Tools. The launcher compiles the helper on first use and caches it under `~/Library/Caches/user-ui-request`.
+Use macOS 15 or later with an unlocked local desktop and Swift installed through Xcode or the Command Line Tools. The launcher compiles the helper on first use and caches it under `~/Library/Caches/user-ui-request`.
 
 ```sh
 scripts/ask --check < examples/details.json

@@ -8,6 +8,7 @@ Run from the checkout on an unlocked Mac. Each command opens one form.
 - `scripts/ask < examples/notice.json` from a T3 Code agent — Press Return. T3 Code should come forward on the calling thread and the result should be `{"answers":{},"status":"submitted"}`. In any other example, Command-O should open the thread and leave the form in place.
 - `scripts/ask < examples/actions.json` — Press 1 twice, then Command-O. The form should stay open with a check mark on the first button, and an `action` line should appear for each press. Press 2. Expect a submitted answer and the form should close.
 - In any example, drag the handle at the top middle. The form should follow the pointer and stay where it is released.
+- In `examples/details.json` and `examples/files.json`, move the pointer over every choice, button, dropdown, slider and required-field hint. Each should highlight and show the pointing hand. A disabled Submit should do neither.
 - Run the command below. The heading and actions should stay visible. Click the required-field hint to reach the last input, enter a value and submit. Only the two inputs should appear in answers.
 
 ```sh

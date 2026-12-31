@@ -105,7 +105,7 @@ struct FormView: View {
                     Text("Required: " + missing.label).font(.callout)
                         .lineLimit(2).multilineTextAlignment(.leading)
                 }
-                .buttonStyle(.plain).foregroundStyle(Color.pine)
+                .buttonStyle(LinkStyle())
                 .help("Go to " + missing.label)
             }
             Spacer(minLength: 0)
@@ -222,7 +222,7 @@ private struct Input: View {
             .frame(maxWidth: .infinity, minHeight: 38)
             .focusable(interactions: .edit)
             .focused(focus, equals: target)
-            .controlSurface(focused: focus.wrappedValue == target)
+            .clickableSurface(focused: focus.wrappedValue == target)
             .onMoveCommand { direction in
                 let options = [""] + field.choices
                 let index = options.firstIndex(of: text.wrappedValue) ?? 0
@@ -256,7 +256,7 @@ private struct Input: View {
                     Text(number.formatted(.number.precision(.significantDigits(1...12))))
                         .monospacedDigit().foregroundStyle(Color.pine)
                 }
-                .padding(.horizontal, 12).frame(minHeight: 38).controlSurface(focused: focus.wrappedValue == target)
+                .padding(.horizontal, 12).frame(minHeight: 38).clickableSurface(focused: focus.wrappedValue == target)
             }
         case .file, .folder:
             pathControl
