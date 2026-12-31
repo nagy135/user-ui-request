@@ -1,0 +1,8 @@
+{
+  "agent": "Example agent",
+  "project": "Field notes",
+  "title": "Preview size",
+  "fields": [
+    {"type": "buttons", "id": "size", "label": "Which size should I use?", "options": ["Compact", "Full size"]}
+  ]
+}

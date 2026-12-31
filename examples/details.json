@@ -1,0 +1,11 @@
+{
+  "agent": "Example agent",
+  "project": "Field notes",
+  "title": "Set up your export",
+  "fields": [
+    {"type": "text", "id": "name", "label": "File name", "required": true, "placeholder": "Trip report"},
+    {"type": "radio", "id": "format", "label": "Format", "options": ["Markdown", "PDF", "Plain text"], "default": "Markdown"},
+    {"type": "checkboxes", "id": "include", "label": "Include", "options": ["Photos", "Map", "Dates"], "default": ["Dates"]},
+    {"type": "textarea", "id": "notes", "label": "Notes"}
+  ]
+}

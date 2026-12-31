@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+if [[ $(uname -s) != Darwin ]]; then
+  echo 'user-ui-request needs a local macOS desktop.' >&2
+  exit 1
+fi
+
+src=$(cd "$(dirname "$0")" && pwd -P)
+cache="$HOME/Library/Caches/user-ui-request"
+mkdir -p "$cache"
+sources=("$src"/*.swift)
+key=$({ swiftc --version 2>&1; cat "${sources[@]}"; } | shasum -a 256 | cut -d' ' -f1)
+bin="$cache/ask-$key"
+if [[ ! -x "$bin" ]]; then
+  work=$(mktemp -d "$cache/build.XXXXXXXX")
+  trap 'rm -rf -- "$work"' EXIT
+  swiftc "${sources[@]}" -o "$work/ask" </dev/null
+  mv -f "$work/ask" "$bin"
+  rmdir "$work"
+  trap - EXIT
+fi
+exec "$bin" "$@"
