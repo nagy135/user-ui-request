@@ -26,6 +26,11 @@ enum Answer: Codable, Equatable {
         }
     }
 
+    func includes(_ choice: String) -> Bool {
+        if case .list(let list) = self { return list.contains(choice) }
+        return self == .text(choice)
+    }
+
     var filled: Bool {
         switch self {
         case .text(let text): return !text.isBlank

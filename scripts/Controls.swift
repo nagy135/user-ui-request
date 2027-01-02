@@ -66,7 +66,6 @@ struct LinkStyle: ButtonStyle {
     }
 }
 
-// Include choices in the Tab order even when macOS Keyboard Navigation is off.
 struct ChoiceStyle: PrimitiveButtonStyle {
     var selected = false
     let focused: Bool
@@ -74,7 +73,25 @@ struct ChoiceStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button(configuration)
             .buttonStyle(ChoiceAppearance(selected: selected, focused: focused))
-            .focusable(interactions: .edit)
+            .keyboardFocusable(configuration)
+    }
+}
+
+struct QuickStyle: PrimitiveButtonStyle {
+    let primary: Bool
+    let focused: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(ActionStyle(primary: primary, ringed: focused))
+            .keyboardFocusable(configuration)
+    }
+}
+
+private extension View {
+    // Include answers in the Tab order even when macOS Keyboard Navigation is off.
+    func keyboardFocusable(_ configuration: PrimitiveButtonStyleConfiguration) -> some View {
+        focusable(interactions: .edit)
             .focusEffectDisabled()
             .onKeyPress(.space, phases: .down) { _ in
                 configuration.trigger()
@@ -102,6 +119,7 @@ private struct ChoiceAppearance: ButtonStyle {
 
 struct ActionStyle: ButtonStyle {
     var primary = false
+    var ringed = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.colorScheme) private var scheme
     @Environment(\.isFocused) private var focused
@@ -117,7 +135,7 @@ struct ActionStyle: ButtonStyle {
             .foregroundStyle(primary ? ink : Color.primary)
             .background(primary ? Color.pine : Color.primary.opacity(0.07), in: shape)
             .overlay(shape.fill(Color.primary.opacity(hovered && enabled ? 0.12 : 0)))
-            .overlay(shape.inset(by: -3).stroke(focused ? Color.pine : .clear, lineWidth: 2))
+            .overlay(shape.inset(by: -3).stroke(focused || ringed ? Color.pine : .clear, lineWidth: 2))
             .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
             .contentShape(shape)
             .onHover { hovered = $0 }

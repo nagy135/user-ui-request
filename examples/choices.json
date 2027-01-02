@@ -1,0 +1,8 @@
+{
+  "agent": "Example agent",
+  "project": "Field notes",
+  "title": "Two photos have the same name",
+  "fields": [
+    {"type": "buttons", "id": "duplicates", "label": "What should the export do?", "options": ["Keep both and add the date to the newer file name", "Keep only the newer photo and move the older one to the archive", "Skip both and list them in the summary"]}
+  ]
+}

@@ -10,6 +10,7 @@ Use macOS 15 or later with an unlocked local desktop and Swift installed through
 scripts/ask --check < examples/details.json
 scripts/ask < examples/details.json
 scripts/ask < examples/quick.json
+scripts/ask < examples/choices.json
 scripts/ask < examples/files.json
 scripts/ask < examples/notice.json
 scripts/ask < examples/actions.json
@@ -92,8 +93,12 @@ Each field needs a unique `id`, a `type` and a visible `label`. Unknown keys are
 | `file`, `folder` | Local system picker | Absolute path |
 | `images` | String options and a matching array of absolute local paths in `images` | Selected option |
 | `image` | Absolute local path of one picture in `path`, with the caption as `label`. See [Images](#images). | Omitted |
-| `buttons` | String options. Clicking submits immediately unless [`closes`](#buttons-that-keep-the-form-open) says otherwise. Use as the only input without a submit label. | Selected option |
+| `buttons` | String options, shown as [buttons or rows](#quick-buttons). Clicking submits immediately unless [`closes`](#buttons-that-keep-the-form-open) says otherwise. Use as the only input without a submit label. | Selected option |
 | `section`, `label` | Heading or explanatory text | Omitted |
+
+## Quick buttons
+
+Options that fit in one row appear as compact buttons in the footer, next to Cancel. That is room for about 40 characters in total with two options, 30 with three and 20 with four. The first button is green and the others are gray, so put the main action first. If the options do not fit, all of them become full-width rows under the question. Use that for choices that need a longer explanation.
 
 ## Buttons that keep the form open
 

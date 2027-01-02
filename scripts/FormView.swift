@@ -3,6 +3,11 @@ import SwiftUI
 private struct Focus: Hashable {
     let id: String
     var index = 0
+
+    func moved(_ direction: MoveCommandDirection, in field: Field) -> Focus? {
+        let next = index + (direction == .down || direction == .right ? 1 : -1)
+        return field.choices.indices.contains(next) ? Focus(id: id, index: next) : nil
+    }
 }
 
 struct FormView: View {
@@ -81,8 +86,7 @@ struct FormView: View {
                     picture(field)
                 default:
                     Input(field: field, thumbnails: thumbnails,
-                          value: Binding(get: { answers[field.id]! },
-                                         set: { answers[field.id] = $0 }),
+                          value: answer(field),
                           focus: $focus, choosePath: choosePath, enlarge: enlarge, finish: finish)
                 }
             }
@@ -115,6 +119,10 @@ struct FormView: View {
             .help("Enlarge")
             .accessibilityLabel(field.label).accessibilityHint("Enlarges the image")
         }
+    }
+
+    private func answer(_ field: Field) -> Binding<Answer> {
+        Binding(get: { answers[field.id]! }, set: { answers[field.id] = $0 })
     }
 
     private func reveal(_ field: Field, in proxy: ScrollViewProxy) {
@@ -150,7 +158,15 @@ struct FormView: View {
                 .fixedSize()
             if request.notice, let thread {
                 threadButton(thread)
-            } else if !request.quick && !request.notice {
+            } else if let field = request.fields.first(where: { $0.type == .buttons }) {
+                if QuickButtons.fitFooter(field) {
+                    HStack(spacing: 9) {
+                        QuickButtons(field: field, rows: false, value: answer(field),
+                                     focus: $focus, finish: finish)
+                    }
+                    .fixedSize()
+                }
+            } else if !request.notice {
                 Button(request.submit ?? "Submit") { submit(in: proxy) }
                     .buttonStyle(ActionStyle(primary: true))
                     .keyboardShortcut(.defaultAction)
@@ -311,7 +327,9 @@ private struct Input: View {
         case .images:
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 175))], spacing: 10) { choices }
         case .buttons:
-            choices
+            if !QuickButtons.fitFooter(field) {
+                QuickButtons(field: field, rows: true, value: $value, focus: focus, finish: finish)
+            }
         case .section, .label, .image:
             EmptyView()
         }
@@ -342,15 +360,10 @@ private struct Input: View {
     private var choices: some View {
         ForEach(field.choices.indices, id: \.self) { index in
             let choice = field.choices[index]
-            let quick = field.type == .buttons
-            let selected = isSelected(choice)
+            let selected = value.includes(choice)
             let option = Focus(id: field.id, index: index)
             Button {
-                if quick {
-                    press(choice, closes: field.closes?[index] ?? true)
-                } else {
-                    value = field.selecting(choice, from: value)
-                }
+                value = field.selecting(choice, from: value)
             } label: {
                 VStack(alignment: .leading, spacing: 9) {
                     if let paths = field.images, let image = thumbnails[paths[index]] {
@@ -358,21 +371,8 @@ private struct Input: View {
                             .frame(maxWidth: .infinity).frame(height: 110).accessibilityHidden(true)
                     }
                     HStack(spacing: 9) {
-                        if !quick {
-                            ChoiceMark(multiple: field.type == .checkboxes, selected: selected)
-                        }
+                        ChoiceMark(multiple: field.type == .checkboxes, selected: selected)
                         Text(choice).fixedSize(horizontal: false, vertical: true)
-                        if quick {
-                            Spacer()
-                            if selected {
-                                Image(systemName: "checkmark").foregroundStyle(Color.pine)
-                                    .accessibilityHidden(true)
-                            }
-                            if index < 9 {
-                                Text(String(index + 1)).font(.callout.monospacedDigit())
-                                    .foregroundStyle(.secondary).accessibilityHidden(true)
-                            }
-                        }
                     }
                 }
             }
@@ -388,14 +388,65 @@ private struct Input: View {
                 }
             }
             .onMoveCommand { direction in
-                let next = index + (direction == .down || direction == .right ? 1 : -1)
-                guard field.choices.indices.contains(next) else { return }
-                focus.wrappedValue = Focus(id: field.id, index: next)
-                if field.type == .radio || field.type == .images { value = .text(field.choices[next]) }
+                guard let next = option.moved(direction, in: field) else { return }
+                focus.wrappedValue = next
+                if field.type == .radio || field.type == .images { value = .text(field.choices[next.index]) }
             }
-            .keyboardShortcut(quick && index < 9
-                ? KeyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: []) : nil)
             .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+    }
+}
+
+// Short options are buttons next to Cancel. Longer ones are full-width rows below the question.
+private struct QuickButtons: View {
+    let field: Field
+    let rows: Bool
+    @Binding var value: Answer
+    let focus: FocusState<Focus?>.Binding
+    let finish: (Response) -> Void
+
+    static func fitFooter(_ field: Field) -> Bool {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+        // Each button adds its padding, the number and the gap to the previous one.
+        let width = field.choices.reduce(0) {
+            $0 + ($1 as NSString).size(withAttributes: [.font: font]).width + 62
+        }
+        // The form's width without its margins and Cancel.
+        return width <= 415 && !field.choices.contains { $0.contains(where: \.isNewline) }
+    }
+
+    var body: some View {
+        ForEach(field.choices.indices, id: \.self) { index in
+            let choice = field.choices[index]
+            let used = value.includes(choice)
+            let closes = field.closes?[index] ?? true
+            let option = Focus(id: field.id, index: index)
+            let focused = focus.wrappedValue == option
+            let button = Button { press(choice, closes: closes) } label: {
+                HStack(spacing: 9) {
+                    Text(choice).fixedSize(horizontal: false, vertical: true)
+                    if rows { Spacer(minLength: 0) }
+                    if index < 9 || !closes {
+                        // The check mark takes the number's place, so a used button keeps its size.
+                        ZStack {
+                            Text(index < 9 ? String(index + 1) : "").opacity(used ? 0 : 0.6)
+                            Image(systemName: "checkmark").opacity(used ? 1 : 0)
+                        }
+                        .font(.callout.monospacedDigit()).frame(width: 14).accessibilityHidden(true)
+                    }
+                }
+            }
+            Group {
+                if rows { button.buttonStyle(ChoiceStyle(selected: used, focused: focused)) }
+                else { button.buttonStyle(QuickStyle(primary: index == 0, focused: focused)) }
+            }
+            .focused(focus, equals: option)
+            .onMoveCommand { direction in
+                if let next = option.moved(direction, in: field) { focus.wrappedValue = next }
+            }
+            .keyboardShortcut(index < 9
+                ? KeyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: []) : nil)
+            .accessibilityValue(used ? "Used" : "")
         }
     }
 
@@ -409,10 +460,5 @@ private struct Input: View {
         var used = [choice]
         if case .list(let list) = value { used += list }
         value = .list(field.choices.filter(used.contains))
-    }
-
-    private func isSelected(_ choice: String) -> Bool {
-        if case .list(let list) = value { return list.contains(choice) }
-        return value == .text(choice)
     }
 }

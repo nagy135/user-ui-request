@@ -3,6 +3,7 @@
 Run from the checkout on an unlocked Mac. Each command opens one form.
 
 - `scripts/ask < examples/quick.json` — Press 2. Expect a submitted answer of `{"size":"Full size"}`.
+- `scripts/ask < examples/choices.json` — The options should be full-width rows under the question, with only Cancel in the footer. In `examples/quick.json` they should be buttons next to Cancel, with only the first one green. In both, the arrow keys should move the focus and Space should submit the focused option.
 - `scripts/ask < examples/details.json` — Type a name, Tab to Format, press Right, then Tab to Photos and press Space. Submit. Expect PDF and `["Photos","Dates"]`.
 - `scripts/ask < examples/files.json` — Check that the first sheet selects one file and the second selects one folder. Reopen either and cancel the sheet. The original path should remain. Press Escape in the form. Expect exactly `{"status":"cancelled"}`.
 - `scripts/ask < examples/notice.json` from a T3 Code agent — Press Return. T3 Code should come forward on the calling thread and the result should be `{"answers":{},"status":"submitted"}`. In any other example, Command-O should open the thread and leave the form in place.
